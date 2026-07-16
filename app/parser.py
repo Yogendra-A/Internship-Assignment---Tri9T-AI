@@ -48,6 +48,14 @@ class ParsedNode:
         self.content_hash = h.hexdigest()
 
 
+# TODO (known gap, see APPROACH.md decision log): tables that span a
+# page break can interleave with the following heading's text in
+# PyMuPDF's line-level extraction. We don't detect tables at all yet --
+# such rows are silently absorbed into whichever body_text buffer is
+# currently open. Needs real table detection (e.g. page.find_tables())
+# once we've seen how tables actually appear in the CT-200 manual.
+
+
 def _extract_spans(pdf_path: str):
     """Yield (text, size, is_bold, page_num) for every line in the doc."""
     doc = fitz.open(pdf_path)
