@@ -42,9 +42,14 @@ def _make_pdf(lines):
 @pytest.fixture(scope="module", autouse=True)
 def cleanup():
     yield
+    from app.database import engine
+    engine.dispose()
     for f in ("./test_integration.db", "./test_integration_store.json"):
         if os.path.exists(f):
-            os.remove(f)
+            try:
+                os.remove(f)
+            except PermissionError:
+                pass
 
 
 def test_full_flow(monkeypatch):
