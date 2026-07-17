@@ -110,8 +110,8 @@ def generate_test_cases(
         candidate = _extract_json_array(raw)
         try:
             parsed = json.loads(candidate)
-            if not isinstance(parsed, list) or not (1 <= len(parsed) <= 8):
-                raise ValueError("expected a JSON array of 1-8 test cases")
+            if not isinstance(parsed, list) or not (3 <= len(parsed) <= 5):
+                raise ValueError("expected a JSON array of 3-5 test cases")
             test_cases = [TestCase(**item) for item in parsed]
             return "ok", test_cases, None
         except (json.JSONDecodeError, ValidationError, ValueError):

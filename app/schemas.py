@@ -1,5 +1,5 @@
 import datetime as dt
-from typing import Optional
+from typing import Literal, Optional
 
 from pydantic import BaseModel, ConfigDict
 
@@ -79,7 +79,7 @@ class TestCase(BaseModel):
     description: str
     steps: list[str]
     expected_result: str
-    priority: str  # "high" | "medium" | "low"
+    priority: Literal["high", "medium", "low"]
 
 
 class GenerationOut(BaseModel):
