@@ -9,8 +9,8 @@ touch the dev tri9t.db.
 import os
 import tempfile
 
-import fitz
 import pytest
+from reportlab.pdfgen import canvas
 from fastapi.testclient import TestClient
 
 os.environ["DATABASE_URL"] = "sqlite:///./test_integration.db"
@@ -21,18 +21,21 @@ from app import store as store_module  # noqa: E402
 
 client = TestClient(app)
 
+PAGE_HEIGHT = 792
+
 
 def _make_pdf(lines):
-    doc = fitz.open()
-    page = doc.new_page()
-    y = 50
-    for text, size in lines:
-        page.insert_text((50, y), text, fontsize=size)
-        y += size + 6
+    """lines: list of (text, size, bold)."""
     fd, path = tempfile.mkstemp(suffix=".pdf")
     os.close(fd)
-    doc.save(path)
-    doc.close()
+    c = canvas.Canvas(path, pagesize=(612, 792))
+    y = PAGE_HEIGHT - 50
+    for text, size, bold in lines:
+        font = "Helvetica-Bold" if bold else "Helvetica"
+        c.setFont(font, size)
+        c.drawString(50, y, text)
+        y -= size + 10
+    c.save()
     return path
 
 
@@ -46,16 +49,16 @@ def cleanup():
 
 def test_full_flow(monkeypatch):
     v1_pdf = _make_pdf([
-        ("1 Overview", 14),
-        ("Device measures blood pressure via oscillometric method.", 10),
-        ("1.1 Alarm Limits", 12),
-        ("Systolic alarm threshold is 180 mmHg.", 10),
+        ("1 Overview", 14, True),
+        ("Device measures blood pressure via oscillometric method.", 10, False),
+        ("1.1 Alarm Limits", 12, True),
+        ("Systolic alarm threshold is 180 mmHg.", 10, False),
     ])
     v2_pdf = _make_pdf([
-        ("1 Overview", 14),
-        ("Device measures blood pressure via oscillometric method.", 10),
-        ("1.1 Alarm Limits", 12),
-        ("Systolic alarm threshold is 200 mmHg.", 10),  # <-- changed threshold
+        ("1 Overview", 14, True),
+        ("Device measures blood pressure via oscillometric method.", 10, False),
+        ("1.1 Alarm Limits", 12, True),
+        ("Systolic alarm threshold is 200 mmHg.", 10, False),  # <-- changed threshold
     ])
 
     try:

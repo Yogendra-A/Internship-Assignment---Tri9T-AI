@@ -27,15 +27,16 @@ def ingest_pdf(db: Session, document_name: str, pdf_path: str, filename: str) ->
     )
     next_version_number = (prev_version.version_number + 1) if prev_version else 1
 
+    title, parsed_nodes = parse_pdf(pdf_path)
+
     version = models.DocumentVersion(
         document_id=document.id,
         version_number=next_version_number,
         source_filename=filename,
+        title=title,
     )
     db.add(version)
     db.flush()
-
-    parsed_nodes: list[ParsedNode] = parse_pdf(pdf_path)
 
     if prev_version is not None:
         old_db_nodes = db.query(models.Node).filter_by(version_id=prev_version.id).all()

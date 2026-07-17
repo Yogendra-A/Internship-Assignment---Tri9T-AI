@@ -41,6 +41,7 @@ class DocumentVersionOut(BaseModel):
     document_id: int
     version_number: int
     source_filename: str
+    title: str
     ingested_at: dt.datetime
 
 

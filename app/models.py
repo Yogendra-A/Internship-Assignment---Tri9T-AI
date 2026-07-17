@@ -49,6 +49,10 @@ class DocumentVersion(Base):
     document_id = Column(Integer, ForeignKey("documents.id"), nullable=False)
     version_number = Column(Integer, nullable=False)
     source_filename = Column(String, nullable=False)
+    # Extracted document title (e.g. the manual's cover title), kept
+    # separate from the Node tree -- it isn't a "section" and has no
+    # body text of its own, but we don't want to lose it either.
+    title = Column(String, nullable=False, default="")
     ingested_at = Column(DateTime, default=lambda: dt.datetime.now(dt.timezone.utc))
 
     document = relationship("Document", back_populates="versions")
