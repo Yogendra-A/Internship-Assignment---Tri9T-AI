@@ -40,6 +40,7 @@ Control blocks outright on some machines. pdfplumber has no such
 dependency and is equally capable here.
 
 Two signals, in order of trust:
+
 1. **Explicit numbering** in the heading text (`1.2.3 Alarm Limits`),
    combined with **boldness**. Numbering alone is not sufficient in
    the real manual: it contains numbered list items inside body
@@ -48,12 +49,14 @@ Two signals, in order of trust:
    inspecting the actual PDF's font data, is that every real heading
    is bold and every numbered list item is not — so a numbered line is
    only treated as a heading if it's also bold.
+
 2. **Font size**, used only for the handful of headings that aren't
    numbered at all (in this document, just the title). Deliberately
    does **not** use "bold + short text" as a signal on its own: the
    manual's tables have bold header cells (`Parameter`, `Value`,
    `Code`, `Meaning`) that would otherwise be misclassified as
    headings.
+
 3. **Position**: any line before the first bold+numbered heading is
    treated as document front-matter (the title), since this manual's
    title wraps across three separate lines with no numbering.
@@ -92,11 +95,13 @@ Anything left over is either a new node (fresh `logical_id`) or, from
 the old side, an implicitly removed one.
 
 **Known failure modes** (see also code docstring):
+
 - A section renamed *and* moved *and* edited in the same release can
   score below threshold on both passes → treated as delete + add
   instead of one edited node. Accepted deliberately: a false split is
   recoverable (a human just sees two entries), a false merge is not
   (silently wrong traceability).
+
 - Duplicate sibling headings (e.g. two "Notes" sections) are
   disambiguated by parent, not title. If their relative order *and*
   content both change in the same release, the matcher can swap their
@@ -107,7 +112,7 @@ the old side, an implicitly removed one.
 
 Prompt requires a JSON array only (no prose/fences), validated against
 a Pydantic `TestCase` schema. The schema restricts `priority` to `high`,
-`medium`, or `low`, and the response validator requires exactly 3-5
+`medium`, or `low`, and the response validator requires exactly 3–5
 test-case objects. On parse/validation failure, retries with
 an explicit "your last response was invalid" follow-up, up to
 `LLM_MAX_RETRIES` extra attempts (default 2, so 3 attempts total). If
@@ -144,6 +149,7 @@ extra manual glance at an unchanged-looking diff.
 
 **What's the one part of this system most likely to silently give
 wrong results without erroring?**
+
 The fuzzy version-matching fallback (Pass 2 in `versioning.py`). It's
 a similarity score with a threshold — there's no hard signal telling
 us we got it wrong. A section that gets renamed just enough to dodge
@@ -156,6 +162,7 @@ threshold blindly.
 
 **Where did you choose simplicity over correctness because of time,
 and what would break first in production?**
+
 The JSON file store (`app/store.py`) has no concurrent-write safety —
 it's a lock inside a single process, not a real transactional store.
 Two simultaneous `POST /generations` calls could race on read-modify-write.
@@ -164,15 +171,16 @@ fix is a real document store (Mongo/Postgres JSONB) with atomic upserts,
 which is exactly the swap the assignment anticipates by calling this a
 NoSQL substitute.
 
-**Name one input you did not handle, and what your system does when it
-sees it.**
+**Name one input you did not handle, and what does your system do when it
+sees it?**
+
 Table structure. The real CT-200 manual has two tables (general specs,
 error codes) rendered as plain text rows with no markup distinguishing
-them from prose. My parser has no table detection at all -- each row
+them from prose. My parser has no table detection at all — each row
 is captured correctly as flattened text inside the enclosing section's
-body_text (verified against the real PDF: no data is lost), but the
+`body_text` (verified against the real PDF: no data is lost), but the
 row/column structure itself is gone, so "give me just the E3 row" isn't
 queryable, only "give me all of section 4.2's text, including the E3
 row somewhere in it." A production version would need real table
-detection (e.g. pdfplumber's `page.extract_tables()`) to reconstruct
+detection (e.g. `pdfplumber`'s `page.extract_tables()`) to reconstruct
 rows/columns as structured data rather than flattened lines.
