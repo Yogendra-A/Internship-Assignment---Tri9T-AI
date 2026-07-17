@@ -20,6 +20,20 @@ selected node's `logical_id` and comparing `content_hash`.
 
 ## PDF parsing (`app/parser.py`)
 
+### OCR decision
+
+The supplied CT-200 PDFs are born-digital PDFs with an extractable text
+layer, so OCR was not necessary for these inputs. The implementation uses
+pdfplumber to preserve the text and font metadata needed to distinguish
+headings from numbered list items. This is a deliberate input-specific
+choice, not a claim that the parser handles scanned PDFs.
+
+A production version handling scanned manuals would add an OCR fallback,
+such as Tesseract or OCRmyPDF, and then pass the OCR text through the same
+hierarchy reconstruction and validation steps. OCR output would also need
+additional review because recognition errors could change headings, numbers,
+or safety-critical values.
+
 Uses **pdfplumber** (pure Python), not PyMuPDF — PyMuPDF ships a
 compiled native DLL that Windows Smart App Control / Application
 Control blocks outright on some machines. pdfplumber has no such
@@ -92,7 +106,9 @@ the old side, an implicitly removed one.
 ## LLM generation (`app/llm.py`)
 
 Prompt requires a JSON array only (no prose/fences), validated against
-a Pydantic `TestCase` schema. On parse/validation failure, retries with
+a Pydantic `TestCase` schema. The schema restricts `priority` to `high`,
+`medium`, or `low`, and the response validator requires exactly 3-5
+test-case objects. On parse/validation failure, retries with
 an explicit "your last response was invalid" follow-up, up to
 `LLM_MAX_RETRIES` extra attempts (default 2, so 3 attempts total). If
 every attempt fails, the generation is stored with `status="failed"`
