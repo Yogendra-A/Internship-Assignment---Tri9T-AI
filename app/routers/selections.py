@@ -7,7 +7,12 @@ from app.database import get_db
 router = APIRouter(tags=["selections"])
 
 
-@router.post("/selections", response_model=schemas.SelectionOut)
+@router.post(
+    "/selections",
+    response_model=schemas.SelectionOut,
+    summary="Create a version-pinned selection",
+    description="Use node IDs from the same document version. Save the returned selection ID for generation.",
+)
 def create_selection(payload: schemas.SelectionCreate, db: Session = Depends(get_db)):
     # Validate every node actually belongs to the stated document+version --
     # a selection is meaningless (and would break staleness lookups) if it
@@ -44,7 +49,11 @@ def create_selection(payload: schemas.SelectionCreate, db: Session = Depends(get
     )
 
 
-@router.get("/selections/{selection_id}", response_model=schemas.SelectionOut)
+@router.get(
+    "/selections/{selection_id}",
+    response_model=schemas.SelectionOut,
+    summary="Get a saved selection",
+)
 def get_selection(selection_id: int, db: Session = Depends(get_db)):
     selection = db.get(models.Selection, selection_id)
     if selection is None:

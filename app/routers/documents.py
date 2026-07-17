@@ -11,7 +11,16 @@ from app.ingestion import ingest_pdf
 router = APIRouter(tags=["documents"])
 
 
-@router.post("/documents/{document_name}/ingest", response_model=schemas.DocumentVersionOut)
+@router.post(
+    "/documents/{document_name}/ingest",
+    response_model=schemas.DocumentVersionOut,
+    summary="Upload a manual as a new document version",
+    description=(
+        "Use `CT-200` as the document name for both PDFs. Uploading "
+        "ct200_manual.pdf creates version 1; uploading ct200_manual_v2.pdf "
+        "with the same name creates version 2."
+    ),
+)
 def ingest(document_name: str, file: UploadFile = File(...), db: Session = Depends(get_db)):
     """
     Ingests `file` as the next version of the document named
@@ -27,7 +36,12 @@ def ingest(document_name: str, file: UploadFile = File(...), db: Session = Depen
     return version
 
 
-@router.get("/documents/{document_id}/sections", response_model=list[schemas.NodeSummary])
+@router.get(
+    "/documents/{document_id}/sections",
+    response_model=list[schemas.NodeSummary],
+    summary="List top-level sections",
+    description="Returns the top-level sections for the requested version. Leave version empty to use the latest version.",
+)
 def list_top_level_sections(document_id: int, version: int | None = None, db: Session = Depends(get_db)):
     doc_version = _resolve_version(db, document_id, version)
     nodes = (
@@ -39,7 +53,11 @@ def list_top_level_sections(document_id: int, version: int | None = None, db: Se
     return [_to_summary(db, n) for n in nodes]
 
 
-@router.get("/nodes/{node_id}", response_model=schemas.NodeOut)
+@router.get(
+    "/nodes/{node_id}",
+    response_model=schemas.NodeOut,
+    summary="Get one section with its full text",
+)
 def get_node(node_id: int, db: Session = Depends(get_db)):
     node = db.get(models.Node, node_id)
     if node is None:
@@ -47,7 +65,11 @@ def get_node(node_id: int, db: Session = Depends(get_db)):
     return node
 
 
-@router.get("/nodes/{node_id}/children", response_model=list[schemas.NodeSummary])
+@router.get(
+    "/nodes/{node_id}/children",
+    response_model=list[schemas.NodeSummary],
+    summary="List a section's child sections",
+)
 def get_node_children(node_id: int, db: Session = Depends(get_db)):
     node = db.get(models.Node, node_id)
     if node is None:
@@ -61,7 +83,12 @@ def get_node_children(node_id: int, db: Session = Depends(get_db)):
     return [_to_summary(db, n) for n in children]
 
 
-@router.get("/documents/{document_id}/search", response_model=list[schemas.NodeSummary])
+@router.get(
+    "/documents/{document_id}/search",
+    response_model=list[schemas.NodeSummary],
+    summary="Search headings and section text",
+    description="Searches the selected document version. Leave version empty to search the latest version.",
+)
 def search_nodes(document_id: int, q: str, version: int | None = None, db: Session = Depends(get_db)):
     doc_version = _resolve_version(db, document_id, version)
     like = f"%{q}%"
@@ -77,7 +104,12 @@ def search_nodes(document_id: int, q: str, version: int | None = None, db: Sessi
     return [_to_summary(db, n) for n in nodes]
 
 
-@router.get("/nodes/{node_id}/diff", response_model=schemas.DiffSummary)
+@router.get(
+    "/nodes/{node_id}/diff",
+    response_model=schemas.DiffSummary,
+    summary="Check whether a section changed",
+    description="Compares this node with the matching node in the latest document version.",
+)
 def node_diff(node_id: int, db: Session = Depends(get_db)):
     """Has this node changed compared to the latest version of the document?"""
     return staleness.node_diff_summary(db, node_id)

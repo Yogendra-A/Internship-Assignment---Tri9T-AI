@@ -17,7 +17,12 @@ def _selection_signature(selection_id: int, node_ids: list[int]) -> str:
     return hashlib.sha256(raw.encode()).hexdigest()
 
 
-@router.post("/generations", response_model=schemas.GenerationOut)
+@router.post(
+    "/generations",
+    response_model=schemas.GenerationOut,
+    summary="Generate QA test cases from a selection",
+    description="Submit a saved selection. The response contains 3-5 validated QA test cases when the LLM call succeeds.",
+)
 def create_generation(payload: schemas.GenerateRequest, db: Session = Depends(get_db)):
     """
     Duplicate-submission policy: if the exact same selection has already
@@ -64,7 +69,11 @@ def create_generation(payload: schemas.GenerateRequest, db: Session = Depends(ge
     return record
 
 
-@router.get("/generations/{generation_id}", response_model=schemas.GenerationOut)
+@router.get(
+    "/generations/{generation_id}",
+    response_model=schemas.GenerationOut,
+    summary="Get a generated result",
+)
 def get_generation(generation_id: str):
     record = store.get(generation_id)
     if record is None:
@@ -72,17 +81,30 @@ def get_generation(generation_id: str):
     return record
 
 
-@router.get("/generations/by-selection/{selection_id}", response_model=list[schemas.GenerationOut])
+@router.get(
+    "/generations/by-selection/{selection_id}",
+    response_model=list[schemas.GenerationOut],
+    summary="List generations for a selection",
+)
 def get_generations_by_selection(selection_id: int):
     return store.find_by_selection_id(selection_id)
 
 
-@router.get("/generations/by-node/{node_id}", response_model=list[schemas.GenerationOut])
+@router.get(
+    "/generations/by-node/{node_id}",
+    response_model=list[schemas.GenerationOut],
+    summary="List generations linked to a node",
+)
 def get_generations_by_node(node_id: int):
     return store.find_by_node_id(node_id)
 
 
-@router.get("/generations/{generation_id}/staleness", response_model=schemas.StalenessOut)
+@router.get(
+    "/generations/{generation_id}/staleness",
+    response_model=schemas.StalenessOut,
+    summary="Check whether a generation is stale",
+    description="Reports whether the source text has changed since the test cases were generated.",
+)
 def get_generation_staleness(generation_id: str, db: Session = Depends(get_db)):
     record = store.get(generation_id)
     if record is None:
