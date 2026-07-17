@@ -20,23 +20,47 @@ selected node's `logical_id` and comparing `content_hash`.
 
 ## PDF parsing (`app/parser.py`)
 
+Uses **pdfplumber** (pure Python), not PyMuPDF — PyMuPDF ships a
+compiled native DLL that Windows Smart App Control / Application
+Control blocks outright on some machines. pdfplumber has no such
+dependency and is equally capable here.
+
 Two signals, in order of trust:
-1. **Explicit numbering** in the heading text (`1.2.3 Alarm Limits`) —
-   parsed with a regex, gives both level and order directly. Most
-   reliable because it survives font-rendering inconsistencies.
-2. **Font size / boldness** (via PyMuPDF span data) — fallback for
-   unnumbered headings (Appendix, Glossary, etc.) and a sanity check.
+1. **Explicit numbering** in the heading text (`1.2.3 Alarm Limits`),
+   combined with **boldness**. Numbering alone is not sufficient in
+   the real manual: it contains numbered list items inside body
+   paragraphs (`"1. Normal: systolic < 120..."`) that match the exact
+   same pattern as a real heading. The disambiguator, confirmed by
+   inspecting the actual PDF's font data, is that every real heading
+   is bold and every numbered list item is not — so a numbered line is
+   only treated as a heading if it's also bold.
+2. **Font size**, used only for the handful of headings that aren't
+   numbered at all (in this document, just the title). Deliberately
+   does **not** use "bold + short text" as a signal on its own: the
+   manual's tables have bold header cells (`Parameter`, `Value`,
+   `Code`, `Meaning`) that would otherwise be misclassified as
+   headings.
+3. **Position**: any line before the first bold+numbered heading is
+   treated as document front-matter (the title), since this manual's
+   title wraps across three separate lines with no numbering.
 
-Body text between two headings is attached to the *preceding* heading.
-Tree structure comes from a level stack: when a new heading's level is
-`<=` the top of the stack, we pop until we find its parent.
+**Irregularities found in the real `ct200_manual.pdf` and how each is
+handled** (each has a dedicated unit test in `tests/test_parser.py`):
 
-*This module will need a second pass once we've inspected the real
-CT-200 PDF* — synthetic test PDFs can't reproduce every real-world
-irregularity (multi-column layout, headers/footers repeating on every
-page, inconsistent numbering, tables). Each irregularity found gets an
-explicit unit test in `tests/test_parser.py`, per the assignment's
-requirement of at least 3 tests targeting discovered edge cases.
+| Irregularity | Handling |
+|---|---|
+| Numbered list items match the heading regex | Require boldness in addition to the numbering match |
+| Bold table header cells look like short bold headings | Removed the "bold + short text" fallback entirely; unnumbered headings need a real size jump or ALL CAPS |
+| `2.1.1.1 Battery Life` appears directly under `2.1` with no `2.1.1` | Stack-based parent resolution only pops on level, never assumes contiguous numbering — works automatically |
+| Section 3 contains subsections numbered `3.1, 3.2, 3.4, 3.3` (out of order) | Parenting is derived from heading *level* (dot count), never the numeral's value, so hierarchy is unaffected; sibling `order_index` reflects physical reading order |
+| Document title wraps across 3 lines, no numbering | Extracted separately into `DocumentVersion.title`, not injected into the section tree |
+| Page-break reflow can shift where a line falls without changing content | Parser concatenates spans across all pages before processing, so page boundaries never affect body-text order |
+
+Body text between two headings is attached to the *preceding* heading;
+table rows (no real table detection) are captured as flattened lines
+in the enclosing section's body text — nothing is lost, but a table's
+row/column structure isn't reconstructed as a distinct object. This is
+a deliberate simplification (see decision log).
 
 ## Version matching (`app/versioning.py`)
 
@@ -126,10 +150,13 @@ NoSQL substitute.
 
 **Name one input you did not handle, and what your system does when it
 sees it.**
-A PDF where a table spans a page break, so PyMuPDF's block/line
-extraction interleaves table rows with the following section's heading
-text. My parser has no table-detection logic at all right now — it will
-silently absorb table row text into whichever heading's body_text
-buffer is currently open, rather than erroring. This is the irregularity
-I expect to hit first against the real CT-200 manual and haven't fixed
-yet — see the TODO in `app/parser.py` once real-document quirks are in.
+Table structure. The real CT-200 manual has two tables (general specs,
+error codes) rendered as plain text rows with no markup distinguishing
+them from prose. My parser has no table detection at all -- each row
+is captured correctly as flattened text inside the enclosing section's
+body_text (verified against the real PDF: no data is lost), but the
+row/column structure itself is gone, so "give me just the E3 row" isn't
+queryable, only "give me all of section 4.2's text, including the E3
+row somewhere in it." A production version would need real table
+detection (e.g. pdfplumber's `page.extract_tables()`) to reconstruct
+rows/columns as structured data rather than flattened lines.

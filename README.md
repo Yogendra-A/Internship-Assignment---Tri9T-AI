@@ -14,8 +14,13 @@ the document changes.
   read/written whole rather than queried by predicate — see
   `app/store.py` docstring for the full justification of this instead of
   MongoDB)
-- **PyMuPDF (fitz)** — PDF parsing
+- **pdfplumber** — PDF parsing (pure Python, no compiled native DLL —
+  chosen specifically to avoid PyMuPDF's DLL getting blocked by Windows
+  Smart App Control / Application Control on locked-down machines)
 - **Groq** — LLM provider for test case generation
+
+The real `ct200_manual.pdf` and `ct200_manual_v2.pdf` are already in
+`data/`.
 
 ## Setup
 
@@ -41,7 +46,11 @@ try every endpoint by hand).
 python -m pytest tests/ -v
 ```
 
-10 tests: parser hierarchy/duplicate-heading handling, version-matching
+15 tests: 8 parser tests (each targeting one specific irregularity found
+in the real CT-200 manual — numbered list items disguised as headings,
+bold table-header cells, a heading level skipping a level, sections
+appearing out of numeric order, a multi-line document title, duplicate
+sibling headings, content-hash sensitivity), 6 version-matching tests
 (exact + fuzzy + duplicate-heading disambiguation + removal), and a full
 end-to-end integration test (ingest v1 → ingest v2 with an edited value →
 create a v1-pinned selection → generate → confirm staleness correctly
